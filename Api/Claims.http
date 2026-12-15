@@ -1,0 +1,9 @@
+@baseUrl = http://localhost:5000
+
+### Health Check
+GET {{baseUrl}}/health
+Accept: application/json
+
+### Dependency Injection Demo
+GET {{baseUrl}}/api/demo/notification
+Accept: application/json
