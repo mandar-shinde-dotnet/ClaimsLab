@@ -1,0 +1,83 @@
+@baseUrl = http://localhost:5000
+
+### Health check
+GET {{baseUrl}}/health
+
+### Submit claim
+# @name createClaim
+POST {{baseUrl}}/api/claims
+Content-Type: application/json
+
+{
+  "reference": "CLM-1001",
+  "amount": 1500.00
+}
+
+### Submit second claim
+POST {{baseUrl}}/api/claims
+Content-Type: application/json
+
+{
+  "reference": "CLM-1002",
+  "amount": 2500.00
+}
+
+### Retrieve all claims
+GET {{baseUrl}}/api/claims
+
+### First page
+GET {{baseUrl}}/api/claims?page=1&pageSize=1
+
+### Second page
+GET {{baseUrl}}/api/claims?page=2&pageSize=1
+
+### Filter by status
+GET {{baseUrl}}/api/claims?status=Pending
+
+### Search
+GET {{baseUrl}}/api/claims?search=1001
+
+### Get claim by ID
+GET {{baseUrl}}/api/claims/{{createClaim.response.body.$.id}}
+
+### Approve claim
+POST {{baseUrl}}/api/claims/{{createClaim.response.body.$.id}}/decision
+Content-Type: application/json
+
+{
+  "approve": true,
+  "version": "{{createClaim.response.body.$.version}}"
+}
+
+### Duplicate claim
+POST {{baseUrl}}/api/claims
+Content-Type: application/json
+
+{
+  "reference": "CLM-1001",
+  "amount": 5000.00
+}
+
+### Invalid amount
+POST {{baseUrl}}/api/claims
+Content-Type: application/json
+
+{
+  "reference": "CLM-1003",
+  "amount": -100
+}
+
+### Empty reference
+POST {{baseUrl}}/api/claims
+Content-Type: application/json
+
+{
+  "reference": "",
+  "amount": 1500
+}
+
+### Missing claim
+GET {{baseUrl}}/api/claims/00000000-0000-0000-0000-000000000000
+
+### Invalid pagination
+GET {{baseUrl}}/api/claims?page=0&pageSize=1000

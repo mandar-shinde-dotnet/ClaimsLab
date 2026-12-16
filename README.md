@@ -53,3 +53,18 @@ This is an independent learning and portfolio project.
 All healthcare data is synthetic.
 This application is not intended for clinical use
 or real insurance processing.
+
+## Day 2 Progress
+
+- Implemented EF Core 10 with PostgreSQL.
+- Configured entities using Fluent API.
+- Created and applied Code First migrations.
+- Developed REST API endpoints for claims.
+- Implemented request and response DTOs.
+- Added request validation.
+- Implemented filtering, searching and pagination.
+- Used asynchronous database operations.
+- Implemented optimistic concurrency control.
+- Added unique database indexes.
+- Implemented global exception handling.
+- Added database connectivity health checks.
