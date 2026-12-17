@@ -5,19 +5,6 @@ Capturing a scoped dependency inside a singleton can cause lifetime and state-ma
 For background services, create an explicit scope using IServiceScopeFactory when scoped services are required. 
 */
 
-using Api.Endpoints;
-using Api.Exceptions;
-using Infrastructure;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddOpenApi();
-
-builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-
 // Lifetime	=> Instance creation => Common use
 // Singleton => Once per application container => Thread-safe shared services
 // Scoped => Once per scope, normally per HTTP request => EF Core DbContext
@@ -25,23 +12,188 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // builder.Services.AddScoped<INotificationService, ConsoleNotificationService>();
 
+using System.Threading.RateLimiting;
+using Api.Endpoints;
+using Api.Exceptions;
+using Api.Middleware;
+using Api.Security;
+using Domain;
+using Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+// Database configuration
 var connectionString = builder.Configuration.GetConnectionString("Claims")
     ?? throw new InvalidOperationException("Claims database connection string is missing.");
 
 builder.Services.AddDbContext<ClaimsDbContext>(options => options.UseNpgsql(connectionString));
+
+// Password hashing
+builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+
+// JWT configuration
+var jwtSettings = builder.Configuration.GetSection("Jwt").Get<JwtSettings>()
+    ?? throw new InvalidOperationException("JWT configuration is missing.");
+
+if (string.IsNullOrWhiteSpace(jwtSettings.Key)
+    || string.IsNullOrWhiteSpace(jwtSettings.Issuer)
+    || string.IsNullOrWhiteSpace(jwtSettings.Audience)
+    || jwtSettings.ExpiryMinutes <= 0
+    || jwtSettings.ExpiryMinutes > 60)
+{
+    throw new InvalidOperationException("JWT configuration is invalid.");
+}
+
+var signingKeyBytes = Convert.FromBase64String(jwtSettings.Key);
+if (signingKeyBytes.Length < 32)
+{
+    throw new InvalidOperationException("JWT signing key must contain at least 32 bytes.");
+}
+
+builder.Services.AddSingleton(jwtSettings);
+builder.Services.AddScoped<ITokenService, TokenService>();
+
+// Authentication
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtSettings.Issuer,
+                ValidateAudience = true,
+                ValidAudience = jwtSettings.Audience,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(signingKeyBytes),
+                ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                RequireSignedTokens = true,
+                RequireExpirationTime = true,
+                ClockSkew = TimeSpan.FromSeconds(30),
+                NameClaimType = "name",
+                RoleClaimType = "role"
+            };
+    });
+
+// Authorization
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AuthorizationPolicies.SubmitClaims,
+        policy => policy
+            .RequireAuthenticatedUser()
+            .RequireRole(UserRoles.Provider, UserRoles.Admin));
+
+    options.AddPolicy(
+        AuthorizationPolicies.ReviewClaims,
+        policy => policy
+            .RequireAuthenticatedUser()
+            .RequireRole(UserRoles.Reviewer, UserRoles.Admin));
+
+    options.AddPolicy(
+        AuthorizationPolicies.ReadClaims,
+        policy => policy
+            .RequireAuthenticatedUser()
+            .RequireRole(UserRoles.Provider, UserRoles.Reviewer, UserRoles.Admin));
+});
+
+// CORS
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AngularClient", policy =>
+    {
+        policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod();
+    });
+});
+
+// Rate limiting
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("auth", context =>
+    {
+        var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition
+            .GetFixedWindowLimiter(
+                ipAddress,
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 10,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                });
+    });
+
+    options.GlobalLimiter =
+        PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        {
+            var userId = context.User.FindFirst("sub")?.Value;
+
+            var partitionKey = 
+            context.User.Identity?.IsAuthenticated == true
+                && !string.IsNullOrWhiteSpace(userId) ? $"user:{userId}" : $"ip:{context.Connection.RemoteIpAddress}";
+
+            return RateLimitPartition
+                .GetFixedWindowLimiter(
+                    partitionKey,
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 120,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    });
+        });
+});
+
+// Health checks
+
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgresql");
 
 var app = builder.Build();
 
+// Request pipeline
+
 app.UseExceptionHandler();
+app.UseMiddleware<RequestLoggingMiddleware>();
+app.UseRouting();
+app.UseCors("AngularClient");
+app.UseAuthentication();
+
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseRateLimiter();
+}
+
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+
+    await DevelopmentUserSeeder.SeedAsync(app.Services);
 }
 
-app.MapHealthChecks("/health");
-
+app.MapHealthChecks("/health").AllowAnonymous().DisableRateLimiting();
+app.MapAuthEndpoints();
 app.MapClaimEndpoints();
 
 app.Run();
@@ -49,7 +201,7 @@ app.Run();
 public sealed class DatabaseHealthCheck(IServiceScopeFactory scopeFactory) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(
-        HealthCheckContext context, 
+        HealthCheckContext context,
         CancellationToken cancellationToken = default
     )
     {
@@ -61,4 +213,8 @@ public sealed class DatabaseHealthCheck(IServiceScopeFactory scopeFactory) : IHe
 
         return canConnect ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy("Database connection unavailable.");
     }
+}
+
+public partial class Program
+{
 }

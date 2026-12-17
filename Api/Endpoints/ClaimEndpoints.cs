@@ -1,7 +1,11 @@
+using System.Security.Claims;
 using Api.Contracts;
+using Api.Security;
 using Domain;
 using Infrastructure;
 using Microsoft.EntityFrameworkCore;
+
+using HealthcareClaim = Domain.Claim;
 
 namespace Api.Endpoints;
 
@@ -10,19 +14,33 @@ public static class ClaimEndpoints
     public static IEndpointRouteBuilder MapClaimEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/claims");
-        group.MapPost("", CreateClaim);
-        group.MapGet("", GetClaims);
-        group.MapGet("/{id:guid}", GetClaimById).WithName("GetClaimById");
-        group.MapPost("/{id:guid}/decision", DecideClaim);
+
+        group.RequireAuthorization();
+
+        group.MapPost("", CreateClaim).RequireAuthorization(AuthorizationPolicies.SubmitClaims);
+
+        group.MapGet("", GetClaims).RequireAuthorization(AuthorizationPolicies.ReadClaims);
+
+        group.MapGet("/{id:guid}", GetClaimById).WithName("GetClaimById")
+            .RequireAuthorization(AuthorizationPolicies.ReadClaims);
+
+        group.MapPost("/{id:guid}/decision", DecideClaim)
+            .RequireAuthorization(AuthorizationPolicies.ReviewClaims);
+
         return app;
     }
 
     private static async Task<IResult> CreateClaim(
-        CreateClaimRequest request, 
-        ClaimsDbContext db, 
-        CancellationToken cancellationToken
-    )
+        CreateClaimRequest request,
+        ClaimsPrincipal user,
+        ClaimsDbContext db,
+        CancellationToken cancellationToken)
     {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
         var errors = new Dictionary<string, string[]>();
 
         if (string.IsNullOrWhiteSpace(request.Reference))
@@ -34,9 +52,8 @@ public static class ClaimEndpoints
             errors["reference"] = ["Claim reference cannot exceed 50 characters."];
         }
 
-        if (request.Amount <= 0 ||
-            request.Amount > 9999999999999999.99m ||
-            decimal.Round(request.Amount, 2) != request.Amount)
+        if (request.Amount <= 0 || request.Amount > 9999999999999999.99m
+            || decimal.Round(request.Amount, 2) != request.Amount)
         {
             errors["amount"] = ["Amount must be positive, within range and have at most two decimal places."];
         }
@@ -58,40 +75,21 @@ public static class ClaimEndpoints
             });
         }
 
-        var claim = new Claim
+        var claim = new HealthcareClaim
         {
             Reference = reference,
-            Amount = request.Amount
+            Amount = request.Amount,
+            SubmittedByUserId = userId
         };
 
         db.Claims.Add(claim);
-
         await db.SaveChangesAsync(cancellationToken);
 
         return Results.CreatedAtRoute("GetClaimById", new { id = claim.Id }, ToResponse(claim));
     }
 
-    private static async Task<IResult> GetClaimById(
-        Guid id, 
-        ClaimsDbContext db, 
-        CancellationToken cancellationToken
-    )
-    {
-        var claim = await db.Claims.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-
-        if (claim is null)
-        {
-            return Results.NotFound(new
-            {
-                message = "Claim not found."
-            });
-        }
-
-        return Results.Ok(ToResponse(claim));
-    }
-
     private static async Task<IResult> GetClaims(
+        ClaimsPrincipal user,
         ClaimsDbContext db,
         CancellationToken cancellationToken,
         int page = 1,
@@ -99,10 +97,12 @@ public static class ClaimEndpoints
         string? status = null,
         string? search = null)
     {
-        if (page < 1 ||
-            page > 100000 ||
-            pageSize < 1 ||
-            pageSize > 100)
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (page < 1 || page > 100000 || pageSize < 1 || pageSize > 100)
         {
             return Results.BadRequest(new
             {
@@ -110,7 +110,12 @@ public static class ClaimEndpoints
             });
         }
 
-        IQueryable<Claim> query = db.Claims.AsNoTracking();
+        IQueryable<HealthcareClaim> query = db.Claims.AsNoTracking();
+
+        if (!CanViewAllClaims(user))
+        {
+            query = query.Where(x => x.SubmittedByUserId == userId);
+        }
 
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -137,7 +142,6 @@ public static class ClaimEndpoints
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToUpperInvariant();
-
             query = query.Where(x => x.Reference.Contains(term));
         }
 
@@ -153,21 +157,61 @@ public static class ClaimEndpoints
                 x.Reference,
                 x.Amount,
                 x.Status,
-                x.Version))
+                x.Version,
+                x.SubmittedByUserId,
+                x.CreatedAtUtc))
             .ToListAsync(cancellationToken);
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
-        return Results.Ok(new PagedResponse<ClaimResponse>( items, page, pageSize, totalCount, totalPages));
+        return Results.Ok(new PagedResponse<ClaimResponse>(items, page, pageSize, totalCount, totalPages));
+    }
+
+    private static async Task<IResult> GetClaimById(
+        Guid id,
+        ClaimsPrincipal user,
+        ClaimsDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(user, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = db.Claims.AsNoTracking();
+
+        if (!CanViewAllClaims(user))
+        {
+            query = query.Where(x => x.SubmittedByUserId == userId);
+        }
+
+        var claim = await query.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (claim is null)
+        {
+            return Results.NotFound(new
+            {
+                message = "Claim not found."
+            });
+        }
+
+        return Results.Ok(ToResponse(claim));
     }
 
     private static async Task<IResult> DecideClaim(
         Guid id,
         DecideClaimRequest request,
         ClaimsDbContext db,
-        CancellationToken cancellationToken
-    )
+        CancellationToken cancellationToken)
     {
+        if (request.Version == Guid.Empty)
+        {
+            return Results.BadRequest(new
+            {
+                message = "A valid version is required."
+            });
+        }
+
         var claim = await db.Claims.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         if (claim is null)
@@ -195,12 +239,24 @@ public static class ClaimEndpoints
         }
 
         await db.SaveChangesAsync(cancellationToken);
-
         return Results.Ok(ToResponse(claim));
     }
 
-    private static ClaimResponse ToResponse(Claim claim)
+    private static bool TryGetUserId(ClaimsPrincipal user, out Guid userId)
     {
-        return new ClaimResponse(claim.Id, claim.Reference, claim.Amount, claim.Status, claim.Version);
+        return Guid.TryParse(user.FindFirstValue("sub"), out userId);
+    }
+
+    private static bool CanViewAllClaims(ClaimsPrincipal user)
+    {
+        return user.IsInRole(UserRoles.Reviewer) || user.IsInRole(UserRoles.Admin);
+    }
+
+    private static ClaimResponse ToResponse(HealthcareClaim claim)
+    {
+        return new ClaimResponse(
+            claim.Id, claim.Reference, claim.Amount, claim.Status, 
+            claim.Version, claim.SubmittedByUserId, claim.CreatedAtUtc
+        );
     }
 }

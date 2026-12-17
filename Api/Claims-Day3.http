@@ -1,0 +1,157 @@
+@baseUrl = http://localhost:5000
+
+### Health check
+GET {{baseUrl}}/health
+
+### Anonymous access
+GET {{baseUrl}}/api/claims
+
+### Register provider A
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Provider A",
+  "email": "provider.a@example.com",
+  "password": "LocalProviderA2026!"
+}
+
+### Register provider B
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Provider B",
+  "email": "provider.b@example.com",
+  "password": "LocalProviderB2026!"
+}
+
+### Duplicate email
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Duplicate User",
+  "email": "provider.a@example.com",
+  "password": "LocalProviderA2026!"
+}
+
+### Invalid password
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Test User",
+  "email": "invalid@example.com",
+  "password": "123"
+}
+
+### Invalid login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "provider.a@example.com",
+  "password": "IncorrectPassword"
+}
+
+### Provider A login
+# @name providerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "provider.a@example.com",
+  "password": "LocalProviderA2026!"
+}
+
+### Submit claim
+# @name createSecureClaim
+POST {{baseUrl}}/api/claims
+Authorization: Bearer {{providerLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "reference": "CLM-D3-1001",
+  "amount": 4500.00
+}
+
+### Provider A claims
+GET {{baseUrl}}/api/claims
+Authorization: Bearer {{providerLogin.response.body.$.accessToken}}
+
+### Unauthorized approval
+POST {{baseUrl}}/api/claims/{{createSecureClaim.response.body.$.id}}/decision
+Authorization: Bearer {{providerLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "approve": true,
+  "version": "{{createSecureClaim.response.body.$.version}}"
+}
+
+### Provider B login
+# @name providerBLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "provider.b@example.com",
+  "password": "LocalProviderB2026!"
+}
+
+### Access another provider's claim
+GET {{baseUrl}}/api/claims/{{createSecureClaim.response.body.$.id}}
+Authorization: Bearer {{providerBLogin.response.body.$.accessToken}}
+
+### Reviewer login
+# @name reviewerLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "reviewer@example.com",
+  "password": "LocalReviewer2026!"
+}
+
+### Reviewer claims
+GET {{baseUrl}}/api/claims
+Authorization: Bearer {{reviewerLogin.response.body.$.accessToken}}
+
+### Reviewer approval
+POST {{baseUrl}}/api/claims/{{createSecureClaim.response.body.$.id}}/decision
+Authorization: Bearer {{reviewerLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "approve": true,
+  "version": "{{createSecureClaim.response.body.$.version}}"
+}
+
+### Reviewer submission
+POST {{baseUrl}}/api/claims
+Authorization: Bearer {{reviewerLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "reference": "CLM-D3-1002",
+  "amount": 2500.00
+}
+
+### Invalid token
+GET {{baseUrl}}/api/claims
+Authorization: Bearer invalid-token
+
+### Admin login
+# @name adminLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "LocalAdmin2026!Demo"
+}
+
+### Admin claims
+GET {{baseUrl}}/api/claims
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
