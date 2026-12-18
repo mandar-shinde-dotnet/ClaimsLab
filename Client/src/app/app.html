@@ -1,0 +1,28 @@
+<header class="navbar">
+  <a class="brand" routerLink="/claims">ClaimsLab</a>
+  <nav>
+
+    @if (auth.isAuthenticated()) {
+    <a routerLink="/claims">Dashboard</a>
+
+    @if (auth.canSubmitClaims()) {
+    <a routerLink="/claims/new">Submit Claim</a>
+    }
+
+    <span class="user-role"> {{ auth.role() }} </span>
+    <button class="logout-button" (click)="logout()">Logout</button>
+
+    } @else {
+    <a routerLink="/login">Login</a>
+    <a routerLink="/register">Register</a>
+    }
+  </nav>
+</header>
+
+<main class="main-content">
+  <router-outlet></router-outlet>
+</main>
+
+<footer class="footer">
+  ClaimsLab — Healthcare Insurance Portfolio Project
+</footer>

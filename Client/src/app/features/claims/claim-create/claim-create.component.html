@@ -1,0 +1,37 @@
+<section class="form-card">
+
+    <h1>Submit Healthcare Claim</h1>
+    <p>Enter the claim reference and amount.</p>
+
+    @if (errorMessage()) {
+    <div class="alert alert-error">
+        {{ errorMessage() }}
+    </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+        <label for="reference">Claim reference</label>
+        <input id="reference" formControlName="reference" placeholder="CLM-D4-1001">
+
+        @if (form.controls.reference.touched && form.controls.reference.invalid) {
+        <small class="validation-error">
+            Enter a reference of up to 50 characters.
+        </small>
+        }
+
+        <label for="amount">Claim amount (INR)</label>
+        <input id="amount" type="number" min="0.01" step="0.01" formControlName="amount" placeholder="4500.00">
+
+        @if (form.controls.amount.touched && form.controls.amount.invalid) {
+        <small class="validation-error">
+            Enter a valid positive amount.
+        </small>
+        }
+
+        <button type="submit" [disabled]="loading()">
+            {{ loading() ? 'Submitting...' : 'Submit Claim' }}
+        </button>
+
+        <a routerLink="/claims">Cancel</a>
+    </form>
+</section>

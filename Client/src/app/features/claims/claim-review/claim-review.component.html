@@ -1,0 +1,49 @@
+<section class="form-card">
+    <h1>Review Healthcare Claim</h1>
+
+    @if (errorMessage()) {
+    <div class="alert alert-error">
+        {{ errorMessage() }}
+    </div>
+
+    <button class="secondary" [disabled]="loading() || saving()" (click)="loadClaim()">
+        Refresh Claim
+    </button>
+
+    }
+
+    @if (successMessage()) {
+    <div class="alert alert-success">
+        {{ successMessage() }}
+    </div>
+    }
+
+    @if (loading()) {
+    <p>Loading claim...</p>
+    }
+
+    @if (claim(); as item) {
+
+    <div class="claim-details">
+        <p><strong>Reference:</strong> {{ item.reference }}</p>
+        <p><strong>Amount:</strong> {{ item.amount | currency:'INR' }}</p>
+        <p><strong>Status:</strong> {{ item.status }}</p>
+        <p><strong>Created:</strong> {{ item.createdAtUtc | date:'medium' }}</p>
+    </div>
+
+    @if (item.status === 'Pending') {
+    <div class="actions">
+        <button class="approve" [disabled]="saving()" (click)="decide(true)">
+            Approve Claim
+        </button>
+
+        <button class="reject" [disabled]="saving()" (click)="decide(false)">
+            Reject Claim
+        </button>
+    </div>
+
+    }
+    }
+
+    <p><a routerLink="/claims">Back to Dashboard</a></p>
+</section>

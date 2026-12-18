@@ -1,0 +1,97 @@
+<section class="page">
+    <div class="page-heading">
+        <div>
+            <h1>Claims Dashboard</h1>
+            <p>Welcome, {{ auth.currentUser()?.fullName }}</p>
+        </div>
+
+        @if (auth.canSubmitClaims()) {
+        <a routerLink="/claims/new" class="button">Submit New Claim</a>
+        }
+
+    </div>
+
+    <div class="summary-card">
+        <h3>Total matching claims</h3>
+        <strong>{{ totalCount() }}</strong>
+    </div>
+
+    <div class="filters">
+        <input [(ngModel)]="search" placeholder="Search claim reference" aria-label="Search claim reference">
+        <select [(ngModel)]="status" aria-label="Claim status">
+            <option value="">All statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+        </select>
+
+        <button (click)="applyFilters()">Search</button>
+        <button class="secondary" (click)="clearFilters()">Clear</button>
+    </div>
+
+    @if (errorMessage()) {
+    <div class="alert alert-error">
+        {{ errorMessage() }}
+    </div>
+    }
+
+    @if (loading()) {
+    <p>Loading claims...</p>
+    } @else {
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (claim of claims(); track claim.id) {
+                <tr>
+                    <td>{{ claim.reference }}</td>
+                    <td>
+                        {{ claim.amount | currency:'INR' }}
+                    </td>
+                    <td>
+                        <span class="badge" [class.pending]="claim.status === 'Pending'"
+                            [class.approved]="claim.status === 'Approved'"
+                            [class.rejected]="claim.status === 'Rejected'">
+                            {{ claim.status }}
+                        </span>
+                    </td>
+                    <td>
+                        {{ claim.createdAtUtc | date:'mediumDate' }}
+                    </td>
+                    <td>
+                        @if ( auth.canReviewClaims() && claim.status === 'Pending') {
+                        <a [routerLink]="['/claims', claim.id, 'review']">
+                            Review
+                        </a>
+                        } @else {
+                        <span>—</span>
+                        }
+                    </td>
+                </tr>
+                } @empty {
+                <tr>
+                    <td colspan="5">
+                        No claims found.
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="pagination">
+        <button class="secondary" [disabled]="page() <= 1" (click)="previousPage()"> Previous </button>
+        <span> Page {{ totalPages() === 0 ? 0 : page() }} of {{ totalPages() }} </span>
+
+        <button class="secondary" [disabled]="page() >= totalPages()" (click)="nextPage()"> Next </button>
+    </div>
+    }
+</section>
