@@ -1,7 +1,7 @@
 import { Injectable, inject } from "@angular/core";
 import { HttpClient, HttpParams } from "@angular/common/http";
 import { Observable } from "rxjs";
-import { ClaimResponse, ClaimQuery, CreateClaimRequest, DecideClaimRequest, PagedResponse, } from "../models/claim.models";
+import { ClaimResponse, ClaimQuery, CreateClaimRequest, DecideClaimRequest, PagedResponse, ClaimStatistics, } from "../models/claim.models";
 import { environment } from "../../../environments/environment";
 
 @Injectable({
@@ -37,13 +37,14 @@ export class ClaimsService {
     return this.http.post<ClaimResponse>(this.apiUrl, request);
   }
 
-  decideClaim(
-    id: string,
-    request: DecideClaimRequest
-  ): Observable<ClaimResponse> {
+  decideClaim(id: string, request: DecideClaimRequest): Observable<ClaimResponse> {
     return this.http.post<ClaimResponse>(
       `${this.apiUrl}/${encodeURIComponent(id)}/decision`,
       request
     );
+  }
+
+  getStatistics(): Observable<ClaimStatistics> {
+    return this.http.get<ClaimStatistics>(`${this.apiUrl}/statistics`);
   }
 }

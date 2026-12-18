@@ -1,9 +1,10 @@
 using Domain;
 using Microsoft.EntityFrameworkCore;
+using Application.Abstractions;
 
 namespace Infrastructure;
 
-public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbContext(options)
+public class ClaimsDbContext(DbContextOptions<ClaimsDbContext> options) : DbContext(options), IUnitOfWork
 {
     public DbSet<Claim> Claims => Set<Claim>();
     public DbSet<AppUser> Users => Set<AppUser>();

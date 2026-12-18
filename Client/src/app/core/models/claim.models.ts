@@ -34,3 +34,11 @@ export interface ClaimQuery {
   status?: string;
   search?: string;
 }
+
+export interface ClaimStatistics {
+  totalClaims: number;
+  pendingClaims: number;
+  approvedClaims: number;
+  rejectedClaims: number;
+  totalAmount: number;
+}

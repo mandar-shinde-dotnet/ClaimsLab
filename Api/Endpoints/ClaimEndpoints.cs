@@ -6,6 +6,10 @@ using Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 using HealthcareClaim = Domain.Claim;
+using Application.Abstractions;
+using Application.Claims.Commands;
+using Application.Contracts;
+using Application.Events;
 
 namespace Api.Endpoints;
 
@@ -14,19 +18,13 @@ public static class ClaimEndpoints
     public static IEndpointRouteBuilder MapClaimEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/claims");
-
         group.RequireAuthorization();
-
         group.MapPost("", CreateClaim).RequireAuthorization(AuthorizationPolicies.SubmitClaims);
-
         group.MapGet("", GetClaims).RequireAuthorization(AuthorizationPolicies.ReadClaims);
-
         group.MapGet("/{id:guid}", GetClaimById).WithName("GetClaimById")
             .RequireAuthorization(AuthorizationPolicies.ReadClaims);
-
         group.MapPost("/{id:guid}/decision", DecideClaim)
             .RequireAuthorization(AuthorizationPolicies.ReviewClaims);
-
         return app;
     }
 
@@ -171,7 +169,8 @@ public static class ClaimEndpoints
         Guid id,
         ClaimsPrincipal user,
         ClaimsDbContext db,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         if (!TryGetUserId(user, out var userId))
         {
@@ -179,14 +178,12 @@ public static class ClaimEndpoints
         }
 
         var query = db.Claims.AsNoTracking();
-
         if (!CanViewAllClaims(user))
         {
             query = query.Where(x => x.SubmittedByUserId == userId);
         }
 
         var claim = await query.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-
         if (claim is null)
         {
             return Results.NotFound(new
@@ -199,46 +196,44 @@ public static class ClaimEndpoints
     }
 
     private static async Task<IResult> DecideClaim(
-        Guid id,
-        DecideClaimRequest request,
-        ClaimsDbContext db,
-        CancellationToken cancellationToken)
+        Guid id, DecideClaimRequest request,
+        DecideClaimHandler handler,
+        IEventPublisher publisher,
+        ILogger<DecideClaimHandler> logger,
+        CancellationToken cancellationToken
+    )
     {
-        if (request.Version == Guid.Empty)
-        {
-            return Results.BadRequest(new
-            {
-                message = "A valid version is required."
-            });
-        }
-
-        var claim = await db.Claims.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-
-        if (claim is null)
+        var command = new DecideClaimCommand(id, request.Approve, request.Version);
+        var result = await handler.HandleAsync(command, cancellationToken);
+        if (result.Outcome == ClaimDecisionOutcome.NotFound)
         {
             return Results.NotFound(new
             {
-                message = "Claim not found."
+                message = result.Message
             });
         }
 
-        if (claim.Version != request.Version)
+        if (result.Outcome == ClaimDecisionOutcome.Conflict)
         {
             return Results.Conflict(new
             {
-                message = "The claim has changed. Refresh and try again."
+                message = result.Message
             });
         }
 
-        if (!claim.Decide(request.Approve))
+        var claim = result.Claim!;
+        var message = new ClaimDecidedEvent(Guid.NewGuid(), claim.Id, claim.Status, DateTimeOffset.UtcNow);
+
+        try
         {
-            return Results.Conflict(new
-            {
-                message = "Only pending claims can be reviewed."
-            });
+            using var publishTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await publisher.PublishAsync(message, publishTimeout.Token);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Claim {ClaimId} was saved, but notification publication failed.", claim.Id);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
         return Results.Ok(ToResponse(claim));
     }
 
