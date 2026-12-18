@@ -94,4 +94,27 @@
         <button class="secondary" [disabled]="page() >= totalPages()" (click)="nextPage()"> Next </button>
     </div>
     }
+
+    @if (statistics(); as stats) {
+    <div class="statistics-grid">
+        <div class="summary-card">
+        <h3>Total Claims</h3>
+        <strong>{{ stats.totalClaims }}</strong>
+        </div>
+
+        <div class="summary-card">
+        <h3>Pending</h3>
+        <strong>{{ stats.pendingClaims }}</strong>
+        </div>
+
+        <div class="summary-card">
+        <h3>Approved</h3>
+        <strong>{{ stats.approvedClaims }}</strong>
+        </div>
+        <div class="summary-card">
+        <h3>Rejected</h3>
+        <strong>{{ stats.rejectedClaims }}</strong>
+        </div>
+    </div>
+    }
 </section>

@@ -25,6 +25,13 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
+using Application.Abstractions;
+using Infrastructure.Caching;
+using Infrastructure.Repositories;
+using Application.Claims.Queries;
+using Application.Claims.Commands;
+using Infrastructure.Messaging;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -164,11 +171,38 @@ builder.Services.AddRateLimiter(options =>
         });
 });
 
-// Health checks
+var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? "127.0.0.1:6379,abortConnect=false";
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = redisConnection;
+    options.InstanceName = "ClaimsLab:";
+});
 
+builder.Services.AddSingleton<ICacheService, RedisCacheService>();
+builder.Services.AddScoped<GetClaimStatisticsHandler>();
+
+builder.Services.AddScoped<IClaimRepository, ClaimRepository>();
+builder.Services.AddScoped<IUnitOfWork>(serviceProvider => serviceProvider.GetRequiredService<ClaimsDbContext>());
+
+// Health checks
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgresql");
 
+builder.Services.AddDistributedMemoryCache();
+
+builder.Services.AddScoped<DecideClaimHandler>();
+
+builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
+builder.Services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
+
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddHostedService<ClaimNotificationWorker>();
+}
+
 var app = builder.Build();
+
+var distributedCache = app.Services.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>();
+app.Logger.LogInformation("Active distributed cache implementation: {CacheType}", distributedCache.GetType().FullName);
 
 // Request pipeline
 
@@ -195,6 +229,7 @@ if (app.Environment.IsDevelopment())
 app.MapHealthChecks("/health").AllowAnonymous().DisableRateLimiting();
 app.MapAuthEndpoints();
 app.MapClaimEndpoints();
+app.MapStatisticsEndpoints();
 
 app.Run();
 

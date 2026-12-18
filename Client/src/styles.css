@@ -267,6 +267,16 @@ th {
     color: #52647a;
 }
 
+.statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+.statistics-grid .summary-card {
+  margin: 0;
+}
+
 @media (max-width: 600px) {
 
     .auth-card,

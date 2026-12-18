@@ -6,6 +6,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Application.Abstractions;
+using IntegrationTests.Fakes;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace IntegrationTests;
 
@@ -40,6 +46,14 @@ public sealed class ClaimsApiFactory : WebApplicationFactory<Program>
                         ["Jwt:ExpiryMinutes"] = "30"
                     });
             });
+
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IEventPublisher>();
+            services.AddSingleton<IEventPublisher, NoOpEventPublisher>();
+            services.RemoveAll<IDistributedCache>();
+            services.AddDistributedMemoryCache();
+        });
     }
 
     public async Task InitializeDatabaseAsync()

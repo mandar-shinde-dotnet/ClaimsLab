@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Subscription, finalize } from "rxjs";
 import { ClaimsService } from "../../../core/services/claims.service";
 import { AuthService } from "../../../core/services/auth.service";
-import { ClaimResponse } from "../../../core/models/claim.models";
+import { ClaimResponse, ClaimStatistics } from "../../../core/models/claim.models";
 import { getApiErrorMessage } from "../../../shared/utils/api-error";
 
 @Component({
@@ -26,6 +26,7 @@ export class ClaimListComponent implements OnInit {
   readonly pageSize = signal(10);
   readonly totalCount = signal(0);
   readonly totalPages = signal(0);
+  readonly statistics = signal<ClaimStatistics | null>(null);
 
   search = "";
   status = "";
@@ -34,6 +35,7 @@ export class ClaimListComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadClaims();
+    this.loadStatistics();
   }
 
   loadClaims(): void {
@@ -68,6 +70,23 @@ export class ClaimListComponent implements OnInit {
         },
       });
   }
+
+  loadStatistics(): void {
+
+  if (!this.auth.canReviewClaims()) {
+    return;
+  }
+
+  this.claimsService.getStatistics().pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe({
+      next: result => {
+        this.statistics.set(result);
+      },
+      error: () => {
+        this.statistics.set(null);
+      }
+    });
+}
 
   applyFilters(): void {
     this.page.set(1);

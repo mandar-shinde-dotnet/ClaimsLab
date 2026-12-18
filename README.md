@@ -87,6 +87,33 @@ A portfolio project demonstrating modern enterprise
 - Added Angular unit tests.
 - Used synthetic healthcare data only.
 
+## Day 5 Progress
+
+- Introduced a separate Application layer.
+- Applied Clean Architecture principles.
+- Implemented a focused Repository abstraction.
+- Exposed EF Core Unit of Work behavior.
+- Implemented lightweight CQRS.
+- Refactored claim decision business logic.
+- Integrated Redis distributed caching.
+- Implemented cache-aside and cache invalidation.
+- Added role-protected claim statistics.
+- Integrated RabbitMQ message publishing.
+- Implemented hosted background notification processing.
+- Added Application layer unit tests.
+- Configured test-specific infrastructure replacements.
+- Studied Transactional Outbox and message idempotency.
+- Used synthetic healthcare data only.
+
+### Known limitations
+
+- Notification processing currently uses simulated logging.
+- Direct message publication does not provide
+  Transactional Outbox guarantees.
+- Cache consistency is eventual.
+- Production-grade messaging retries and dead-letter
+  handling are future improvements.
+
 ## Local Execution
 
 Start the PostgreSQL container and configure the
