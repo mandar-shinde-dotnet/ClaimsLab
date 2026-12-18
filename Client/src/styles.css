@@ -1,0 +1,291 @@
+/* You can add global styles to this file, and also import other style files */
+:root {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #172033;
+    background: #f4f7fb;
+    font-synthesis: none;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+}
+
+a {
+    color: #1756b5;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+.navbar {
+    background: #12365c;
+    color: white;
+    padding: 18px 5%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.brand {
+    color: white;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+.navbar nav {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.navbar nav a {
+    color: white;
+}
+
+.user-role {
+    background: #31577d;
+    padding: 7px 12px;
+    border-radius: 6px;
+}
+
+.main-content {
+    max-width: 1200px;
+    min-height: 80vh;
+    margin: auto;
+    padding: 35px 20px;
+}
+
+.auth-card,
+.form-card {
+    background: white;
+    max-width: 540px;
+    margin: 35px auto;
+    padding: 32px;
+    border-radius: 12px;
+    box-shadow: 0 5px 25px #17203312;
+}
+
+h1 {
+    margin-top: 0;
+    color: #12365c;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+label {
+    font-weight: 600;
+    margin-top: 8px;
+}
+
+input,
+select {
+    padding: 12px;
+    border: 1px solid #ccd5e0;
+    border-radius: 6px;
+    font: inherit;
+    background: white;
+}
+
+input:focus,
+select:focus {
+    outline: 2px solid #1756b5;
+    outline-offset: 1px;
+}
+
+button,
+.button {
+    background: #1756b5;
+    color: white;
+    border: none;
+    padding: 12px 18px;
+    border-radius: 6px;
+    font: inherit;
+    cursor: pointer;
+    display: inline-block;
+}
+
+button:hover,
+.button:hover {
+    background: #12458f;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.secondary {
+    background: #52647a;
+}
+
+.approve {
+    background: #168044;
+}
+
+.reject {
+    background: #b32632;
+}
+
+.logout-button {
+    background: #ffffff20;
+}
+
+.page-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.summary-card {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    margin: 20px 0;
+    border-left: 5px solid #1756b5;
+}
+
+.summary-card h3 {
+    margin-top: 0;
+}
+
+.summary-card strong {
+    font-size: 30px;
+}
+
+.filters {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.filters input {
+    flex: 1;
+    min-width: 180px;
+}
+
+.table-container {
+    overflow-x: auto;
+    background: white;
+    border-radius: 10px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 16px;
+    text-align: left;
+    border-bottom: 1px solid #e8edf3;
+}
+
+th {
+    background: #12365c;
+    color: white;
+}
+
+.badge {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+.pending {
+    background: #fff0c2;
+    color: #805500;
+}
+
+.approved {
+    background: #d9f5e4;
+    color: #146738;
+}
+
+.rejected {
+    background: #ffe1e4;
+    color: #9e1d2a;
+}
+
+.pagination,
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+}
+
+.alert {
+    padding: 14px;
+    margin: 15px 0;
+    border-radius: 6px;
+}
+
+.alert-error {
+    background: #ffe1e4;
+    color: #9e1d2a;
+}
+
+.alert-success {
+    background: #d9f5e4;
+    color: #146738;
+}
+
+.validation-error {
+    color: #b32632;
+}
+
+.claim-details {
+    padding: 15px;
+    background: #f4f7fb;
+    border-radius: 8px;
+}
+
+.footer {
+    padding: 20px;
+    text-align: center;
+    color: #52647a;
+}
+
+@media (max-width: 600px) {
+
+    .auth-card,
+    .form-card {
+        padding: 20px;
+        margin: 10px auto;
+    }
+
+    .navbar {
+        padding: 15px;
+    }
+
+    .filters {
+        flex-direction: column;
+    }
+
+    th,
+    td {
+        padding: 12px;
+    }
+
+}

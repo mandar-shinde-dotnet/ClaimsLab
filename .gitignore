@@ -480,3 +480,19 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Angular dependencies
+Client/node_modules/
+
+# Angular build output
+Client/dist/
+
+# Angular cache
+Client/.angular/
+
+# Test coverage
+Client/coverage/
+
+# Local environment files
+Client/.env
+Client/.env.local
