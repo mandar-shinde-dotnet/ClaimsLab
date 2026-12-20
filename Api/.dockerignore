@@ -1,0 +1,52 @@
+**/bin
+**/obj
+**/node_modules
+**/.angular
+**/dist
+**/TestResults
+**/.env
+**/.env.*
+**/*.pfx
+**/*.pem
+**/secrets.json
+
+.git
+.github
+.vs
+.vscode
+
+README.md
+
+# .NET build artifacts
+**/bin/
+**/obj/
+
+# Angular build artifacts
+**/node_modules/
+**/dist/
+**/.angular/
+
+# Git files
+.git/
+
+# IDE files
+.vs/
+.vscode/
+.idea/
+
+# Test results
+**/TestResults/
+**/coverage/
+
+# Log files
+**/*.log
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Temporary files
+**/*.tmp
+**/*.user
+**/*.suo

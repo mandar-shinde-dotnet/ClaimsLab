@@ -1,0 +1,136 @@
+name: ClaimsLab CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+
+  backend:
+
+    name: Build and Test .NET
+
+    runs-on: ubuntu-latest
+
+    services:
+
+      postgres:
+        image: postgres:17-alpine
+
+        env:
+          POSTGRES_DB: claims_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_test_password
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U postgres -d claims_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      ASPNETCORE_ENVIRONMENT: Testing
+
+      ConnectionStrings__Claims: "Host=localhost;Port=5432;Database=claims_test;Username=postgres;Password=ci_test_password"
+
+      Jwt__Key: "CI-only-test-signing-key-not-for-production-1234567890"
+      Jwt__Issuer: ClaimsLab
+      Jwt__Audience: ClaimsLabClient
+
+    steps:
+
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore ClaimsLab.slnx
+
+      - name: Build solution
+        run: dotnet build ClaimsLab.slnx --configuration Release --no-restore
+
+      - name: Run automated tests
+        run: dotnet test ClaimsLab.slnx --configuration Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-test-results
+          path: "**/*.trx"
+
+      - name: Audit NuGet dependencies
+        run: dotnet list ClaimsLab.slnx package --vulnerable --include-transitive
+
+
+  frontend:
+
+    name: Build Angular
+
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: Client
+
+    steps:
+
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: Client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Angular
+        run: npm run build -- --configuration production
+
+      - name: Upload Angular build
+        uses: actions/upload-artifact@v4
+        with:
+          name: angular-production-build
+          path: Client/dist/
+
+
+  docker:
+
+    name: Verify Docker Images
+
+    runs-on: ubuntu-latest
+
+    needs:
+      - backend
+      - frontend
+
+    steps:
+
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -t claimslab-api:ci -f Api/Dockerfile .
+
+      - name: Build frontend image
+        run: docker build -t claimslab-web:ci -f Client/Dockerfile Client

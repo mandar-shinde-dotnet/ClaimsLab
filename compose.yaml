@@ -1,0 +1,144 @@
+name: claimslab
+
+services:
+
+  postgres:
+    image: postgres:17-alpine
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+
+  redis:
+    image: redis:7.4-alpine
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+
+  rabbitmq:
+    image: rabbitmq:4-management
+
+    hostname: rabbitmq
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?Required}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Required}
+
+    ports:
+      - "127.0.0.1:15672:15672"
+
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+    restart: unless-stopped
+
+
+  api:
+    build:
+      context: .
+      dockerfile: Api/Dockerfile
+
+    image: claimslab-api:day6
+
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: 8080
+
+      # PostgreSQL configuration
+      ConnectionStrings__Claims: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+
+      # Redis configuration
+      ConnectionStrings__Redis: "redis:6379,abortConnect=false"
+
+      # JWT configuration
+      Jwt__Key: ${JWT_KEY:?Required}
+      Jwt__Issuer: ${JWT_ISSUER:?Required}
+      Jwt__Audience: ${JWT_AUDIENCE:?Required}
+
+      # RabbitMQ configuration
+      RabbitMQ__HostName: rabbitmq
+      RabbitMQ__Port: "5672"
+      RabbitMQ__UserName: ${RABBITMQ_USERNAME:?Required}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD:?Required}
+
+    ports:
+      - "127.0.0.1:5000:8080"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+      redis:
+        condition: service_healthy
+
+      rabbitmq:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+
+  web:
+    build:
+      context: ./Client
+      dockerfile: Dockerfile
+
+    image: claimslab-web:day6
+
+    ports:
+      - "127.0.0.1:8081:8080"
+
+    depends_on:
+      - api
+
+    restart: unless-stopped
+
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Infrastructure/Dockerfile.migrations
+
+    environment:
+      ConnectionStrings__Claims: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    profiles:
+      - tools
+
+    restart: "no"
+
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
