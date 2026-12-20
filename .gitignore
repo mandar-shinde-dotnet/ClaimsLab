@@ -496,3 +496,11 @@ Client/coverage/
 # Local environment files
 Client/.env
 Client/.env.local
+
+.env
+.env.*
+!.env.example
+
+*.pfx
+*.pem
+secrets.json

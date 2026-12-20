@@ -31,6 +31,7 @@ using Infrastructure.Repositories;
 using Application.Claims.Queries;
 using Application.Claims.Commands;
 using Infrastructure.Messaging;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -230,6 +231,17 @@ app.MapHealthChecks("/health").AllowAnonymous().DisableRateLimiting();
 app.MapAuthEndpoints();
 app.MapClaimEndpoints();
 app.MapStatisticsEndpoints();
+
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+    {
+        Predicate = _ => false
+    });
+
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+    {
+        Predicate = registration =>
+            registration.Tags.Contains("ready")
+    });
 
 app.Run();
 
