@@ -120,11 +120,28 @@ builder.Services.AddAuthorization(options =>
 
 // CORS
 
+// builder.Services.AddCors(options =>
+// {
+//     options.AddPolicy("AngularClient", policy =>
+//     {
+//         policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod();
+//     });
+// });
+
+var allowedOrigins =
+    builder.Configuration
+        .GetSection("Cors:AllowedOrigins")
+        .Get<string[]>()
+    ?? Array.Empty<string>();
+
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AngularClient", policy =>
+    options.AddPolicy("ClaimsLabFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod();
+        policy
+            .WithOrigins(allowedOrigins)
+            .AllowAnyHeader()
+            .AllowAnyMethod();
     });
 });
 
@@ -172,7 +189,8 @@ builder.Services.AddRateLimiter(options =>
         });
 });
 
-var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? "127.0.0.1:6379,abortConnect=false";
+var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? 
+    throw new InvalidOperationException("Redis connection string is missing.");
 builder.Services.AddStackExchangeRedisCache(options =>
 {
     options.Configuration = redisConnection;
@@ -200,6 +218,13 @@ if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<ClaimNotificationWorker>();
 }
 
+var port = Environment.GetEnvironmentVariable("PORT");
+
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
 var app = builder.Build();
 
 var distributedCache = app.Services.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>();
@@ -210,7 +235,8 @@ app.Logger.LogInformation("Active distributed cache implementation: {CacheType}"
 app.UseExceptionHandler();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseRouting();
-app.UseCors("AngularClient");
+// app.UseCors("AngularClient");
+app.UseCors("ClaimsLabFrontend");
 app.UseAuthentication();
 
 if (!app.Environment.IsEnvironment("Testing"))
