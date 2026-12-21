@@ -73,10 +73,10 @@ services:
       ASPNETCORE_HTTP_PORTS: 8080
 
       # PostgreSQL configuration
-      ConnectionStrings__Claims: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Claims: "Host=${POSTGRES_HOST};Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
 
       # Redis configuration
-      ConnectionStrings__Redis: "redis:6379,abortConnect=false"
+      ConnectionStrings__Redis: "${ConnectionStrings__Redis:?Required}"
 
       # JWT configuration
       Jwt__Key: ${JWT_KEY:?Required}
